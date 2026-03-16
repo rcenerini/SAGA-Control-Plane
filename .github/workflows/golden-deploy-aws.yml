@@ -1,0 +1,53 @@
+name: "SAGA Golden Deploy Pipeline (Paved Road)"
+
+on:
+  workflow_call:
+    inputs:
+      image_name:
+        required: true
+        type: string
+        description: "Nome da imagem corporativa a ser publicada"
+      aws_region:
+        required: false
+        type: string
+        default: "us-east-1"
+        
+# A permissão "id-token: write" é a alma do Secretless Deploy OIDC
+permissions:
+  id-token: write
+  contents: read
+  packages: write
+
+jobs:
+  paved_road_deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+      
+      # 1º Passo OPA: Guardião Declarativo. Garante que as Rules RegExp do SAGA passem (Ex: Shadow AI)
+      - name: "[SAGA] Policy Engine Guardrail (Conftest)"
+        uses: open-policy-agent/conftest-action@v1.2
+        with:
+          files: "package.json requirements.txt terraform/"
+          policy: "org/saga-control-plane/SAGA.PolicyEngine/policies/"
+
+      # 2º Passo OIDC: Assume Role sem Secrets Estáticos (AWS STS JWT)
+      - name: Configure AWS Credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::123456789012:role/SAGA-CorporateDeployer
+          aws-region: ${{ inputs.aws_region }}
+          
+      # 3º Passo Build Assinado: Cria o Artefato e Instala Sigstore/Cosign
+      - name: Build corporative image
+        run: |
+          docker build -t $REGISTRY/${{ inputs.image_name }}:${{ github.sha }} .
+          docker push $REGISTRY/${{ inputs.image_name }}:${{ github.sha }} 
+          
+      - name: Install Cosign Toolkit
+        uses: sigstore/cosign-installer@main
+
+      - name: "[SAGA] Cosign Keyless Sign & Provenance"
+        run: |
+          cosign sign --yes $REGISTRY/${{ inputs.image_name }}:${{ github.sha }}

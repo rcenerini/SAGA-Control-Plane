@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AI Bill of Materials (AI-BOM)",
+  "description": "Manifesto mandatório para mapear artefatos, permissões MCP e nível de autonomia de Agentes nas aplicações.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "projectContext",
+    "llms",
+    "agentAutonomyLevel"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "enum": ["1.0"]
+    },
+    "projectContext": {
+      "type": "string",
+      "description": "Função de negócio do software/agente"
+    },
+    "llms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["provider", "model", "role"],
+        "properties": {
+          "provider": { "type": "string" },
+          "model": { "type": "string" },
+          "role": { "type": "string" }
+        }
+      }
+    },
+    "agentAutonomyLevel": {
+      "type": "string",
+      "enum": ["StaticPrompt", "HumanInTheLoop", "FullyAutonomous"]
+    },
+    "mcpTools": {
+      "type": "array",
+      "description": "Ferramentas MCP consumidas pelo agente",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "grants": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}
